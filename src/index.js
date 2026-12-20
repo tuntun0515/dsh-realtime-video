@@ -61,6 +61,7 @@ export function apply(ctx, rawConfig = {}) {
       path: { type: 'string', description: 'absolute video file path, used by action=open' },
       session_id: { type: 'string', description: 'session returned by action=open; used by next/status/close' },
       seconds: { type: 'number', description: 'seconds to watch before returning; default 6, max 30' },
+      start: { type: 'number', description: 'optional start offset in seconds, used by action=open (watch from this point in real time)' },
     },
     required: ['action'],
     additionalProperties: false,
@@ -79,19 +80,21 @@ export function apply(ctx, rawConfig = {}) {
         const id = 'vw-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
         const dir = join(cfg.workDir, id);
         mkdirSync(dir, { recursive: true });
-        const duration = await probeDuration(cfg, file);
-        const log = join(dir, 'ffmpeg.log');
-        const proc = spawn(cfg.ffmpeg, ['-hide_banner', '-loglevel', 'error', '-re', '-i', file, '-vf', 'fps=1', '-q:v', '3', '-threads', '1', join(dir, 'frame-%06d.jpg')], { windowsHide: true });
+        const fullDuration = await probeDuration(cfg, file);
+        const startSec = Math.max(0, Math.min(Number(args.start) || 0, fullDuration || 0));
+        const duration = Math.max(0, (fullDuration || 0) - startSec);
+        const ssArgs = startSec > 0 ? ['-ss', String(startSec)] : [];
+        const proc = spawn(cfg.ffmpeg, ['-hide_banner', '-loglevel', 'error', ...ssArgs, '-re', '-i', file, '-vf', 'fps=1', '-q:v', '3', '-threads', '1', join(dir, 'frame-%06d.jpg')], { windowsHide: true });
         proc.stderr.on('data', () => {});
         proc.on('exit', () => { const s = sessions.get(id); if (s) s.ended = true; });
-        sessions.set(id, { id, file, dir, duration, start: Date.now(), proc, lastCount: 0, ended: false });
-        return { ok: true, state: 'watching', session_id: id, file, duration_seconds: Math.round(duration * 10) / 10, note: 'ffmpeg is playing at native pace; call next to watch a segment.' };
+        sessions.set(id, { id, file, dir, duration, start: Date.now(), startSec, proc, lastCount: 0, ended: false });
+        return { ok: true, state: 'watching', session_id: id, file, start_seconds: startSec, duration_seconds: Math.round(duration * 10) / 10, note: 'ffmpeg is playing at native pace from the requested offset; call next to watch a segment.' };
       }
       const id = String(args.session_id || args.session || '').trim();
       const s = sessions.get(id);
       if (!s) return { ok: false, state: 'no_session', error: 'no active session; call action=open first' };
       if (action === 'status') {
-        return { ok: true, state: s.ended ? 'ended' : 'watching', session_id: id, elapsed_seconds: Math.round((Date.now() - s.start) / 10) / 100, duration_seconds: Math.round(s.duration * 10) / 10, frames_written: framesOf(s.dir).length, last_contact_sheet: s.lastSheet || null };
+        return { ok: true, state: s.ended ? 'ended' : 'watching', session_id: id, elapsed_seconds: Math.round((Date.now() - s.start) / 10) / 100, video_position_seconds: Math.round(((s.startSec || 0) + (Date.now() - s.start) / 1000) * 10) / 10, duration_seconds: Math.round(s.duration * 10) / 10, frames_written: framesOf(s.dir).length, last_contact_sheet: s.lastSheet || null };
       }
       if (action === 'close') {
         try { s.proc.kill('SIGTERM'); } catch {}
@@ -114,7 +117,7 @@ export function apply(ctx, rawConfig = {}) {
           state: fresh.length ? 'watched_segment' : (s.ended ? 'ended' : 'no_new_frames'),
           session_id: id,
           interval_seconds: sec,
-          video_position_seconds: Math.round(((Date.now() - s.start) / 1000) * 10) / 10,
+          video_position_seconds: Math.round((((s.startSec || 0) + (Date.now() - s.start) / 1000)) * 10) / 10,
           frames_in_interval: fresh.length,
           contact_sheet_path: sheet,
           current_frame_path: files.length ? join(s.dir, files[files.length - 1]) : null,
