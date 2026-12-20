@@ -1,0 +1,10 @@
+- insert:
+    - id: dsh-realtime-video
+      name: '@local/dsh-realtime-video'
+      config:
+        enabled: true
+        ffmpeg: 'ffmpeg'
+        ffprobe: 'ffprobe'
+        workDir: 'E:\快点阅读\work\realtime-video'
+        defaultSeconds: 6
+        maxSeconds: 30
