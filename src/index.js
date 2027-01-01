@@ -10,11 +10,15 @@
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync, mkdirSync, readdirSync, copyFileSync, statSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, basename, extname } from 'node:path';
+import { join, basename, extname, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const name = 'dsh-realtime-video';
 export const inject = ['tools'];
 const execFileAsync = promisify(execFile);
+// asr.py ships inside this package, so resolve it next to the package root
+// instead of pointing at one machine's working copy.
+const PKG_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const DEFAULTS = {
   enabled: true,
   ffmpeg: 'ffmpeg',
@@ -23,7 +27,7 @@ const DEFAULTS = {
   defaultSeconds: 6,
   maxSeconds: 30,
   python: 'C:\\Users\\周怡璇\\AppData\\Local\\Programs\\Python\\Python314\\python.exe',
-  asrScript: 'E:\\快点阅读\\插件\\dsh-realtime-video\\asr.py',
+  asrScript: join(PKG_ROOT, 'asr.py'),
   asrModel: 'small',
   maxRecordSeconds: 1200,
   vwPython: 'C:\\Users\\周怡璇\\AppData\\Local\\Programs\\Python\\Python314\\python.exe',

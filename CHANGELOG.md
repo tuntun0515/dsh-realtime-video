@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.22.1 — 2027-01-01
+- 修插件发布成 Git 依赖后 `asr.py` 丢失：把 `asr.py` 加进 `files`，默认 `asrScript` 改为按包根目录解析（不再写死 `E:\\快点阅读\\插件\\dsh-realtime-video\\asr.py`）。
+
 ## 0.22.0 — 2026-12-23
 - 修网络视频 `recording_path` 仍指向 URL：非直播下载后应指向本地 `source.mp4`，否则 transcribe/evidence 读不到。
 
